@@ -1,0 +1,437 @@
+
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" /><!--将浏览器兼容模式默认为最高的ie-->
+    <meta name="renderer" content="webkit"/><!--将浏览器默认为高速模式-->
+    <meta name="description" content=""/><!--描述-->
+    <meta name="keywords" content=""/><!--关键字-->
+    <title>网站资料</title>
+    <!--#include file="header.html" -->
+    <script type="text/javascript" src="js/mustache.js"></script>
+    <script type="text/javascript" src="js/minigrid.js"></script>
+    <script type="text/javascript" src="js/ajaxfileupload.js"></script>
+    <link rel="stylesheet" type="text/css" href="css/website_old.css"/>
+    <script id="group_temp" type="text/x-handlebars-template">
+        {{#data}}
+        <div class="group" id="{{websiteGroupId}}">
+            <div class="group_title">
+                <span class="group_title_tip"></span>
+                <span class="group_title_text">{{websiteGroupTitle}}</span>
+                <span class="group_edit">
+                    <a href="javascript:" class="icon-bin textRed" onclick="del_group(this)"></a>
+                    <a href="javascript:" class="icon-edit textGreen" onclick="edit_group(this)"></a>
+                </span>
+            </div>
+            <div class="group_detail" id="group_detail_{{websiteGroupId}}">
+            </div>
+        </div>
+        {{/data}}
+    </script>
+    <script id="website_temp" type="text/x-handlebars-template">
+        {{#website}}
+        <li id="website_{{websiteId}}">
+            <a href="{{websiteUrl}}" target="_blank">
+                <img src="{{websiteImg}}"/>
+                <div class="name">{{websiteTitle}}</div>
+                <div class="cover"></div>
+            </a>
+        </li>
+        {{/website}}
+    </script>
+    <script>
+        $(function(){
+            getData();
+        })
+        $(window).resize(function(){
+            ui();
+        })
+        function ui(){
+            //颜色循环
+            $(".group_title_tip").each(function (index, element) {
+                var color = ['#ffa20b', '#fc6700', '#00d041', '#5998ee', '#ff8dc0', '#84cd13', '#ffa20b', '#fc6700', '#00d041', '#5998ee', '#ff8dc0', '#84cd13', '#ffa20b', '#fc6700', '#00d041', '#5998ee', '#ff8dc0', '#84cd13'];
+                $(this).css("background", color[index]);
+            });
+        }
+
+        //获取分组数据
+        function getData(){
+            $.ajax({
+                type:"POST",
+                url:"php/website.php?action=getData",
+                dataType:"json",
+                success:function(data){
+                    if(data.length === 0){
+                        $(".boxAll").append("<div class='no_data'></div>");
+                    }else{
+                        $(".no_data").remove();
+                    }
+                    var template = $("#group_temp").html();
+                    Mustache.parse(template);
+                    var rendered = Mustache.render(template, {data : data});
+                    $("#group_main").html(rendered);
+                    getWebsiteData();
+                }
+            })
+        }
+
+        //获取分组对应网站数据
+        function getWebsiteData(){
+            $.ajax({
+                type:"POST",
+                url:"php/website.php?action=getWebsiteData",
+                dataType:"json",
+                success:function(data){
+                    for(i=0;i<data.length;i++){
+                        var groupId = data[i].websiteGroupId;
+                        var template = $("#website_temp").html();
+                        Mustache.parse(template);
+                        var rendered = Mustache.render(template, {website : data[i]});
+                        $("#group_detail_"+groupId).append(rendered);
+                    }
+                    waterfallUI();
+                    ui();
+                    //判断图片为空时插入默认图
+                    $("img").each(function(){
+                        var thisSrcLength = $(this).attr("src").length;
+                        if(thisSrcLength == 0){
+                            $(this).attr("src","images/default2.png")
+                        }
+                    })
+                }
+            })
+        }
+
+        // 瀑布流
+        function waterfallUI() {
+            /*瀑布流*/
+            minigrid('.group_main', '.group', 0, null,
+                function () {
+                    $(".group .group_detail li").height($(".group .group_detail li").width()/16*9);
+                    var d = document.querySelector('.group_box');
+                    d.style.opacity = 1;
+                },7
+            );
+            window.addEventListener('resize', function () {
+                minigrid('.group_main', '.group',0,null,function(){
+                    $(".group .group_detail li").height($(".group .group_detail li").width()/16*9);
+                    },7);
+            });
+        }
+
+        //打开弹出
+        function open_popup(text){
+            //各种初始化
+            $(".popup_title_text").text(text);
+            $("#website_group_id").text('');
+            $("#website_group_title").val('');
+            $("#website_count").text(0);
+            $("#website_title").val('');
+            $("#website_list").empty();
+            $(".popup").fadeIn();
+            if(text === "新增分组"){
+                $(".btn_add").click();
+            }
+        }
+
+        //关闭弹出
+        function close_popup(){
+            $(".popup").fadeOut();
+        }
+
+        //上传图片
+        function upload(_this){
+            var thisId = $(_this).attr("id");
+            //上传文件
+            $.ajaxFileUpload({
+                type : "POST",
+                url : "php/website.php?action=upload",
+                secureuri : false,
+                fileElementId : thisId,
+                data:{
+                    "fileId":thisId
+                },
+                dataType : "json",
+                success : function(data) {
+                    var ret = jQuery.parseJSON(jQuery(data).text());
+                    var msg = ret.msg;
+                    if(msg === "notImage"){
+                        popup("信息","只能上传图片！");
+                    }else{
+                        var fileType = ret.fileType;
+                        var k  = Math.round(Math.random() * 10000);
+                        $("#img_"+thisId).attr("src","upload_file/"+thisId+"."+fileType+"?k=" + k).show();
+                    }
+                },
+                error: function(data, status, e){
+                }
+            });
+        }
+
+        //弹出添加网站
+        function addWebsite(_this){
+            var index = (Math.random() + "").replace(/\./g, "");
+            var html = '<li>'+
+                            '<input style="display: none" class="websiteId"/>'+
+                            '<a class="btn_delete icon-bin textRed" href="javascript:" onclick="delWebsite(this)"></a>'+
+                            '<div class="img_box">'+
+                                '<img class="upload_img" id="img_'+index+'" src=""/>'+
+                                '<i class="icon-plus"></i>'+
+                                '<input class="upload_input" name="fileToUpload" id="'+index+'" type="file" onchange="upload(this)"/>'+
+                            '</div>'+
+                            '<input class="upload_title" type="text" placeholder="请输入网站名称"/>'+
+                            '<input class="upload_url" type="text" placeholder="请输入网站URL"/>'+
+                        '</li>';
+            $("#website_list").append(html);
+            $("#website_count").text($(".upload_img").length);
+        }
+
+        //弹出删除网站
+        function delWebsite(_this,id){
+            var imgId = $(_this).parent().find("img").attr("id");
+            del_img(imgId);
+            if(!id){
+                $(_this).parent().remove();
+            }else{
+                $.ajax({
+                    type:"POST",
+                    url:"php/website.php?action=delWebsite",
+                    data:{
+                        delWebsiteId:id
+                    },
+                    success:function(data){
+                        $(_this).parent().remove();
+                    }
+                })
+            }
+        }
+
+        //弹出删除上传的图片
+        function del_img(imgId){
+            var imgSrc = $("#"+imgId).attr("src");
+            var indexGet = imgSrc.indexOf("?");
+            imgSrc = imgSrc.substr(0,indexGet );
+            $.ajax({
+                type:"POST",
+                url:"php/website.php?action=delWebsiteImg",
+                data:{
+                    "imgSrc":imgSrc
+                },
+                success:function(){
+                }
+            })
+        }
+
+        //弹出确定
+        function confirm_popup(){
+            var websiteGroupId = $("#website_group_id").text();
+            var websiteGroupTitle = $("#website_group_title").val();
+            var length = $("#website_list li").length;
+
+            //判断输入表单是否完整
+            if(websiteGroupTitle === ""){
+                popup('信息','请输入分组名称！');
+                return;
+            }
+            var complete = false;
+            $(".upload_title").each(function(){
+                if($(this).val()===""){
+                    complete = true;
+                }
+            })
+            $(".upload_url").each(function(){
+                if($(this).val()===""){
+                    complete = true;
+                }
+            })
+            if(complete){
+                popup('信息','请输入完整的网站信息！');
+                return;
+            }
+
+            //数据数组
+            var websiteData = [];
+            for(i=0;i<length;i++){
+                var singleData={
+                    websiteId:$(".websiteId").eq(i).val(),
+                    websiteTitle:$(".upload_title").eq(i).val(),
+                    websiteImg:$(".upload_img").eq(i).attr("src"),
+                    websiteUploadId:$(".upload_input").eq(i).attr("id"),
+                    websiteUrl:$(".upload_url").eq(i).val()
+                }
+                websiteData.push(singleData);
+            }
+            //更新
+            if(websiteGroupId.length!==0){
+                $.ajax({
+                    type:"POST",
+                    url:"php/website.php?action=updateData",
+                    data:{
+                        "data":{
+                            websiteGroupId:websiteGroupId,
+                            websiteGroupTitle:websiteGroupTitle
+                        },
+                        "websiteData":websiteData
+                    },
+                    success:function(data){
+                        getData();
+                        popup("信息","修改成功！");
+                    }
+                })
+            }else{
+                $.ajax({
+                    type:"POST",
+                    url:"php/website.php?action=insertData",
+                    data:{
+                        "data":{
+                            websiteGroupTitle:websiteGroupTitle
+                        },
+                        "websiteData":websiteData
+                    },
+                    success:function(data){
+                        getData();
+                        popup("信息","添加成功！");
+                    }
+                })
+            }
+            $(".popup").fadeOut();
+
+        }
+
+        //编辑分组
+        function edit_group(_this){
+            var editGroupId = $(_this).parents(".group").attr("id");
+            $.ajax({
+                type:"POST",
+                url:"php/website.php?action=editGroup",
+                data:{
+                    editGroupId:editGroupId
+                },
+                dataType:"json",
+                success:function(data){
+                   open_popup('编辑分组');//打开弹出框
+                   var index = (Math.random() + "").replace(/\./g, "");
+                   $("#website_group_title").val(data[0].websiteGroupTitle);
+                   $("#website_group_id").text(data[0].websiteGroupId);
+                   var html = '';
+                   for(i=0;i<data.length;i++){
+                       html += '<li>'+
+                                   '<input style="display: none" class="websiteId" value="'+data[i].websiteId+'"/>'+
+                                   '<a class="btn_delete icon-bin textRed" href="javascript:" onclick="delWebsite(this,'+data[i].websiteId+')"></a>'+
+                                   '<div class="img_box">'+
+                                   '<img class="upload_img" style="display: block" id="img_'+data[i].websiteUploadId+'" src="'+data[i].websiteImg+'"/>'+
+                                   '<i class="icon-plus"></i>'+
+                                   '<input class="upload_input" name="fileToUpload" id="'+data[i].websiteUploadId+'" type="file" onchange="upload(this)"/>'+
+                                   '</div>'+
+                                   '<input class="upload_title" type="text" value="'+data[i].websiteTitle+'"/>'+
+                                   '<input class="upload_url" type="text" value="'+data[i].websiteUrl+'"/>'+
+                               '</li>'
+                   }
+                    $("#website_list").append(html);
+                    $("#website_count").text($(".upload_img").length);
+                }
+            })
+        }
+
+        //删除分组
+        function del_group(_this){
+            var thisId = $(_this).parents(".group").attr("id");
+            $("#tempGroupId").val(thisId);
+            popup_confirm('信息','确认删除此分组？',confirm_del_group);
+        }
+
+        //确定删除分组
+        function confirm_del_group(){
+            var delGroupId = $("#tempGroupId").val();
+            var imgSrcArr = [];
+            var imgLength = $("#"+delGroupId).find("img").length;
+            for(i=0;i<imgLength;i++){
+                imgSrcArr.push($("#"+delGroupId).find("img").eq(i).attr("src"));
+            }
+            del_multi_img(imgSrcArr);
+            $.ajax({
+                type:"POST",
+                url:"php/website.php?action=delGroup",
+                data:{
+                    delGroupId:delGroupId
+                },
+                success:function(data){
+                    getData();
+                }
+            })
+        }
+
+        //删除分组图片
+        function del_multi_img(imgSrcArr){
+            var imgSrcArrNew = [];
+            for(i=0;i<imgSrcArr.length;i++){
+                imgSrcArr[i] = imgSrcArr[i].substr(0,imgSrcArr[i].indexOf("?") );
+                imgSrcArrNew.push(imgSrcArr[i]);
+            }
+            $.ajax({
+                type:"POST",
+                url:"php/website.php?action=delMultiImg",
+                data:{
+                    "delImgSrcArr":imgSrcArrNew
+                },
+                success:function(){
+                }
+            })
+        }
+    </script>
+    <!--此处引入文件 End-->
+</head>
+
+
+<body>
+<div class="boxAll">
+    <input id="tempGroupId" style="display: none" type="text"/><!--用于暂存group的id-->
+    <div class="operate_box">
+        <a href="javascript:" class="bgBlue" onclick="open_popup('新增分组')">添加</a>
+    </div>
+    <div class="popup">
+        <div class="popup_main">
+            <div class="popup_title"><span class="popup_title_text"></span><a href="javascript:" onclick="close_popup()">×</a></div>
+            <div class="popup_detail">
+                <span id="website_group_id" style="display: none"></span>
+                <div class="input_box">
+                    <div class="input_left">分组名称：</div>
+                    <div class="input_right">
+                        <input type="text" id="website_group_title"/>
+                    </div>
+                </div>
+                <div class="input_box">
+                    <div class="input_left">编辑网站：</div>
+                    <div class="input_right">
+                        <div class="sort_edit">
+                            <div class="sort_edit_title">
+                                当前包含网站：<span id="website_count">0</span>个
+                                <div class="sort_edit_btn">
+                                    <a href="javascript:" onclick="addWebsite(this)" class="btn_add icon-plus textGreen"></a>
+                                </div>
+                            </div>
+                            <div class="sort_edit_detail">
+                                <ul id="website_list">
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="btn_box">
+                <a href="javascript:" class="bgBlue" onclick="confirm_popup()">确定</a>
+                <a href="javascript:" class="bgGray" onclick="close_popup()">取消</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="group_box">
+        <div class="group_main" id="group_main">
+
+        </div>
+    </div>
+
+</div>
+
+</body>
+</html>

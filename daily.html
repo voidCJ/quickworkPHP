@@ -1,0 +1,381 @@
+<!DOCTYPE><!--解决ie8 不支持 position:fixed 的简单解决办法-->
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" /><!--将浏览器兼容模式默认为最高的ie-->
+    <meta name="renderer" content="webkit"/><!--将浏览器默认为高速模式-->
+    <meta name="description" content=""/><!--描述-->
+    <meta name="keywords" content=""/><!--关键字-->
+    <title>QuickWork</title>
+    <!--#include file="header.html" -->
+    <script type="text/javascript" src="js/squire-raw.js"></script>
+    <script type="text/javascript" src="js/mustache.js"></script>
+    <script type="text/javascript" src="js/minigrid.js"></script>
+    <script type="text/javascript" src="js/clipboard.min.js"></script>
+    <script type="text/javascript" src="js/jquery-ui.min.js"></script>
+    <link rel="stylesheet" type="text/css" href="css/jquery-ui.min.css"/>
+    <link rel="stylesheet" type="text/css" href="css/daily.css"/>
+</head>
+<body>
+<div class="boxAll">
+    <div class="operate_box">
+        <a href="javascript:" class="bgBlue" onclick="open_popup()">添加</a>
+    </div>
+    <form class="form" action="" method="post" enctype="multipart/form-data">
+        <div class="popup">
+            <div class="popup_main">
+                <div class="popup_title"><span class="popup_title_text"></span><a href="javascript:" onclick="close_popup()">×</a></div>
+                <div class="popup_detail">
+                    <!--<div class="input_box">
+                        <div class="input_left">选择分类：</div>
+                        <div class="input_right">
+                            <select id="input_type" name="type">
+                                <option selected>工作日报</option>
+                            </select>
+                        </div>
+                    </div>-->
+                    <div class="input_box">
+                        <div class="input_left">输入标题：</div>
+                        <div class="input_right">
+                            <input type="text" id="input_title" name="title"/>
+                        </div>
+                    </div>
+                    <div class="input_box">
+                        <div class="input_left">输入内容：</div>
+                        <div class="input_right">
+                            <div id="input_content"></div>
+                        </div>
+                    </div>
+                    <div id="input_id" style="display: none"></div>
+                </div>
+                <div class="btn_box">
+                    <a href="javascript:" class="bgBlue" onclick="confirm_popup()">确定</a>
+                    <a href="javascript:" class="bgGray" onclick="close_popup()">取消</a>
+                </div>
+            </div>
+        </div>
+    </form>
+    <div class="search_box">
+        <div class="search">
+            <input type="text" placeholder="搜索标题" id="search_title_input">
+            <a href="javascript:" class="btn_search icon-search" onclick="search_title()"></a>
+        </div>
+        <div class="chart" id="chart"></div>
+    </div>
+    <div class="detail">
+        <ul>
+            <div class="grid" id="list">
+            </div>
+        </ul>
+    </div>
+</div>
+<script>
+    $(function(){
+        ui();
+        getData();
+        chart();
+        //搜索自动完成
+        $("#search_title_input").autocomplete({
+            source: "php/daily.php?action=searchTitle",
+            minLength: 2
+        });
+    })
+    $(window).resize(function(){
+        ui();
+    })
+
+    //样式调整
+    function ui(){
+        var boxAllHeight = $(".boxAll").height();
+        var searchBoxHeight = $(".search_box").outerHeight(true);
+        var detailHeight = boxAllHeight-searchBoxHeight-10;
+        $(".detail").height(detailHeight);
+        $(".search_box").width($(".boxAll").width()-366);
+    }
+
+    //搜索按钮
+    function search_title(){
+        var inputValLength = $("#search_title_input").val().length;
+        if(inputValLength==0){
+            getData();
+        }else{
+            var keyword = $("#search_title_input").val()
+            $.ajax({
+                type:"POST",
+                url:"php/daily.php?action=confirmSearch",
+                data:{
+                    "keyword":keyword
+                },
+                dataType:"json",
+                success:function(data){
+                    var template = $("#list_temp").html();
+                    Mustache.parse(template);
+                    var rendered = Mustache.render(template, {data : data});
+                    $("#list").html(rendered);
+                    waterfallUI();
+                    var clipboard = new ClipboardJS('.btn_copy');
+                    clipboard.on('success', function(e) {
+                        /*e.clearSelection();*/
+                        alert("已复制到剪贴板！");
+                    })
+                }
+            })
+        }
+    }
+
+    //无敌统计图
+    function chart() {
+        var titleArr = [];
+        var contentArr = [];
+        $.ajax({
+            type:"POST",
+            url:"php/daily.php?action=getChartData",
+            dataType:"json",
+            success:function(data){
+                for(var i=0; i<data.length; i++){
+                    var object = data[i];
+                    var title = object.dailyTitle;
+                    titleArr.push(title);
+                    var content = object.dailyContent;
+                    content = content.replace(/<[^>]+>/g,""); // 去标签
+                    content = content.replace(/&nbsp;/ig, ""); // 去nbsp;
+                    content = content.replace(/\s+/g, ""); // 去空格
+                    var len = content.length;
+                    contentArr.push(len);
+                }
+                //曲线通用配置
+                var baseData = {
+                    idName: "chart", //对象ID
+                    xData: titleArr,//x轴数据
+                    tooltipUnit:""//单位文本
+                };
+                var lineDataArr = [];
+                //曲线一配置
+                var lineA = {
+                    yData: contentArr, //y轴数据
+                    tooltipName:"字数",//标签文本
+                    marklineText: '',//标线文本
+                    marklineValue: '10000',//标线数值
+                    colorMarkline: 'rgba(219,68,82,1)',//标线颜色
+                    color: 'rgba(255,255,255,0.2) '//曲线颜色
+                };
+                lineDataArr.push(lineA);
+                lineChart(baseData, lineDataArr);
+            }
+        });
+
+    }
+
+    //时间格式配置
+    Date.prototype.Format = function (fmt) { //author: meizz
+        var o = {
+            "M+": this.getMonth() + 1, //月份
+            "d+": this.getDate(), //日
+            "h+": this.getHours(), //小时
+            "m+": this.getMinutes(), //分
+            "s+": this.getSeconds(), //秒
+            "q+": Math.floor((this.getMonth() + 3) / 3), //季度
+            "S": this.getMilliseconds() //毫秒
+        };
+        if (/(y+)/.test(fmt)) fmt = fmt.replace(RegExp.$1, (this.getFullYear() + "").substr(4 - RegExp.$1.length));
+        for (var k in o)
+            if (new RegExp("(" + k + ")").test(fmt)) fmt = fmt.replace(RegExp.$1, (RegExp.$1.length == 1) ? (o[k]) : (("00" + o[k]).substr(("" + o[k]).length)));
+        return fmt;
+    }
+
+    //打开弹出
+    function open_popup(){
+        $(".popup_title_text").text("新增工作日报");
+        $("#input_id").val('');
+        /*$("#input_type").val('');*/
+        $("#input_title").val('');
+        $("#input_content").html('');
+        $(".popup").fadeIn();
+    }
+
+    //关闭弹出
+    function close_popup(){
+        $(".popup").fadeOut();
+    }
+
+    //富文本编辑
+    var div = document.getElementById( 'input_content' );
+    var editor = new Squire( div, {
+        blockTag: 'span',
+        blockAttributes: {'class': 'paragraph'},
+        tagAttributes: {
+            ul: {'class': 'UL'},
+            ol: {'class': 'OL'},
+            li: {'class': 'listItem'},
+            a: {'target': '_blank'},
+            pre: {
+                style: 'border-radius:3px;border:1px solid #ccc;padding:7px 10px;background:#f6f6f6;font-family:menlo,consolas,monospace;font-size:90%;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:break-word;'
+            },
+            code: {
+                style: 'border-radius:3px;border:1px solid #ccc;padding:1px 3px;background:#f6f6f6;font-family:menlo,consolas,monospace;font-size:90%;'
+            },
+        }
+    });
+    Squire.prototype.makeHeader = function() {
+        return this.modifyBlocks( function( frag ) {
+            var output = this._doc.createDocumentFragment();
+            var block = frag;
+            while ( block = Squire.getNextBlock( block ) ) {
+                output.appendChild(
+                    this.createElement( 'h2', [ Squire.empty( block ) ] )
+                );
+            }
+            return output;
+        });
+    };
+    document.addEventListener( 'click', function ( e ) {
+        var id = e.target.id,
+            value;
+        if ( id && editor && editor[ id ] ) {
+            if ( e.target.className === 'prompt' ) {
+                value = prompt( 'Value:' );
+            }
+            editor[ id ]( value );
+        }
+    }, false );
+
+    //弹出确定
+    function confirm_popup(){
+        var thisId = $("#input_id").val();
+        /*var thisType = $("#input_type").val();*/
+        var thisTitle = $("#input_title").val();
+        var thisContent = $("#input_content").html();
+        var time = new Date().Format("yyyy-MM-dd hh:mm");
+        var userId = $(".userId",parent.document).text();
+        var daily={
+            /*dailyType:thisType,*/
+            dailyTitle:thisTitle,
+            dailyTime:time,
+            dailyContent:thisContent.replace(/\'/g,"\\\'"),
+            userId:userId
+        }
+        //更新
+        if(thisId.length!=0){
+            $.ajax({
+                type:"POST",
+                url:"php/daily.php?action=updateData",
+                data:{
+                    "data":daily,
+                    "dataId":thisId
+                },
+                success:function(result){
+                    getData();
+                    chart();
+                }
+            })
+            //插入
+        }else{
+            $.ajax({
+                type:"POST",
+                url:"php/daily.php?action=submitData",
+                data:{
+                    "data":daily
+                },
+                success:function(result){
+                    getData();
+                    chart();
+                }
+            })
+        }
+        $(".popup").fadeOut();
+    }
+
+    //获取数据
+    function getData(){
+        $.ajax({
+            type:"POST",
+            url:"php/daily.php?action=getData",
+            dataType:"json",
+            success:function(data){
+                var template = $("#list_temp").html();
+                Mustache.parse(template);
+                var rendered = Mustache.render(template, {data : data});
+                $("#list").html(rendered);
+                waterfallUI();
+                var clipboard = new ClipboardJS('.btn_copy');
+                clipboard.on('success', function(e) {
+                    e.clearSelection();
+                    popup("信息","已复制到剪贴板！");
+                })
+                $("ul").scrollBar();
+            }
+        })
+    }
+
+    // 瀑布流
+    function waterfallUI() {
+        /*瀑布流*/
+        minigrid('.grid', 'li', 0, null,
+            function () {
+                var d = document.querySelector('.detail');
+                d.style.opacity = 1;
+            }
+        );
+        window.addEventListener('resize', function () {
+            minigrid('.grid', 'li');
+        });
+    }
+
+    //删除数据
+    function deleteData(_this){
+        var thisId = $(_this).parents("li").find(".id").text();
+        $.ajax({
+            type:"POST",
+            url:"php/daily.php?action=deleteData",
+            data:{
+                "thisId":thisId
+            },
+            success:function(result){
+                getData();
+                chart();
+            }
+        })
+    }
+
+    //编辑数据
+    function editData(_this){
+        $(".popup_title_text").text("编辑快捷代码");
+        var thisId = $(_this).parents("li").find(".id").text();
+        /*var thisType = $(_this).parents("li").find(".li_type").text().replace(/\[|]/g,'').trim();*/
+        var thisTitle = $(_this).parents("li").find(".li_title_text").text();
+        var thisContent = $(_this).parents("li").find(".li_content").html();
+        $("#input_id").val(thisId);
+        /*$("#input_type").find("option[text=thisType]").attr("selected",true)*/
+        $("#input_title").val(thisTitle);
+        $("#input_content").html(thisContent);
+        $(".popup").fadeIn();
+    }
+
+</script>
+<script id="list_temp" type="text/x-handlebars-template">
+    {{#data}}
+    <li>
+        <div class="li_box">
+            <span style="display: none" class="id">{{dailyId}}</span>
+            <span class="li_title">
+                <span class="li_dot"></span>
+                <!--<font class="li_type">[{{dailyType}}]</font>-->
+                <span class="li_title_text">{{dailyTitle}}</span>
+                <a href="javascript:" onclick="deleteData(this)" class="icon-bin" style="color:#c13744"></a>
+                <a href="javascript:" onclick="editData(this)" class="icon-edit" style="color:#499c54"></a>
+                <span class="li_title_time">{{dailyTime}}</span>
+            </span>
+            <span class="li_detail">
+                <a href="javascript:" class="icon-copy btn_copy" data-clipboard-action="copy" data-clipboard-target=".li_content{{dailyId}}" ></a>
+                <span class="li_content li_content{{dailyId}}">{{{dailyContent}}}</span>
+            </span>
+        </div>
+    </li>
+    {{/data}}
+</script>
+</body>
+</html>
+
+
+
+

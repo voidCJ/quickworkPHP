@@ -1,0 +1,263 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"><!--解决ie8 不支持 position:fixed 的简单解决办法-->
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" /><!--将浏览器兼容模式默认为最高的ie-->
+    <meta name="renderer" content="webkit"/><!--将浏览器默认为高速模式-->
+    <meta name="description" content=""/><!--描述-->
+    <meta name="keywords" content=""/><!--关键字-->
+    <title>网站资料</title>
+    <!--#include file="header.html" -->
+    <script type="text/javascript" src="js/mustache.js"></script>
+    <script type="text/javascript" src="js/minigrid.js"></script>
+    <script type="text/javascript" src="js/ajaxfileupload.js"></script>
+    <link rel="stylesheet" type="text/css" href="css/webs.css"/>
+    <script id="group_temp" type="text/x-handlebars-template">
+        {{#data}}
+        <li>
+            <div class="li_box" id="li_box_{{websGroupId}}">
+
+            </div>
+            <div class="edit_mode">
+                    <span class="edit_mode_main">
+                        <a class="icon icon-edit bgBlue" href="javascript:"></a>
+                        <a class="icon icon-bin bgRed" href="javascript:"></a>
+                    </span>
+            </div>
+            <div class="li_title">{{websGroupTitle}}</div>
+        </li>
+        {{/data}}
+    </script>
+    <script id="webs_big_temp" type="text/x-handlebars-template">
+        {{#webs}}
+        <a class="big" href="{{websUrl}}" target="_blank">
+            <div class="a_box">
+                <img src="{{websImg}}"/>
+                <font>{{websTitle}}</font>
+            </div>
+        </a>
+        {{/webs}}
+    </script>
+
+    <script>
+        $(function(){
+            getData()
+        })
+
+        $(window).resize(function(){
+            ui();
+        })
+
+        //获取分组数据
+        function getData(){
+            $.ajax({
+                type:"POST",
+                url:"php/webs.php?action=getData",
+                dataType:"json",
+                success:function(data){
+                    if(data.length === 0){
+                        $(".boxAll").append("<div class='no_data'></div>");
+                    }else{
+                        $(".no_data").remove();
+                    }
+                    var template = $("#group_temp").html();
+                    Mustache.parse(template);
+                    var rendered = Mustache.render(template, {data : data});
+                    $("#group_list").html(rendered);
+                    getWebsiteData();
+                    ui();
+                }
+            })
+        }
+
+        //获取分组对应网站数据
+        function getWebsiteData(){
+            $.ajax({
+                type:"POST",
+                url:"php/webs.php?action=getWebsData",
+                dataType:"json",
+                success:function(data){
+                    for(i=0;i<data.length;i++){
+                        var groupId = data[i].websGroupId;
+                        var template = $("#webs_big_temp").html();
+                        Mustache.parse(template);
+                        var rendered = Mustache.render(template, {webs : data[i]});
+                        $("#li_box_"+groupId).append(rendered);
+                    }
+                    //判断图片为空时插入默认图
+                    $("img").each(function(){
+                        var thisSrcLength = $(this).attr("src").length;
+                        if(thisSrcLength == 0){
+                            $(this).attr("src","images/default.png")
+                        }
+                    })
+                    li_box();
+                    ui();
+                }
+            })
+        }
+
+        // 分组样式控制
+        function li_box(){
+            $(".li_box").each(function(){
+                var this_src_arr = [];
+                var this_title_arr = [];
+                var this_id = $(this).attr("id");
+                this_id = this_id.substring(7,11).trim();
+                var smallHtml = '<a class="small" href="javascript:" onclick="open_popup_group(this)" data-id = "'+this_id+'">' +
+                    '                    <div class="a_box">' +
+                    '                    </div>' +
+                    '                </a>'
+                for(i=0;i<$(this).find(".big").length;i++){
+                    this_src_arr.push($(this).find("img").eq(i).attr("src"));
+                    this_title_arr.push($(this).find("font").eq(i).text());
+                }
+                for(i=3;i<$(this).find(".big").length;i++){
+                    $(this).find(".big").eq(i).hide();
+                }
+                $(this).find(".big").eq(2).after(smallHtml);
+                for(i=3;i<this_src_arr.length;i++){
+                    var smallLiHtml = '<span class="small_span">' +
+                        '                            <img src="'+this_src_arr[i]+'"/>' +
+                        '                            <font>'+this_title_arr[i]+'</font>' +
+                        '                        </span>'
+                    $(this).find(".small").find(".a_box").append(smallLiHtml)
+                }
+            })
+        }
+
+        // 样式控制
+        function ui(){
+            // 宽高控制
+            $("li").height($("li").width());
+            $("li a").height($("li a").width());
+            var small_span = ($(".a_box").width()-8)/2;
+            $(".small_span").css({
+                "width":small_span,
+                "height":small_span
+            })
+            $(".small_span").find("font").css({
+                "font-size":"12px",
+                "padding":"5px",
+                "line-height":"18px"
+            })
+            // 颜色控制
+            $(".li_box").each(function(){
+                $(this).find(".big").each(function(index){
+                    $(this).children(".a_box").addClass("bgColor"+(index+1))
+                });
+                $(this).find(".small_span").addClass("bgColor5")
+            })
+        }
+
+        // 打开分组详情
+        function open_popup_group(_this){
+            var groupHtml = '<div class="popup_group">' +
+                '        <div class="popup_group_main">' +
+                '            <div class="popup_group_title"><span class="popup_group_title_text">示例分组标题</span><a href="javascript:" onclick="close_popup_group()">×</a></div>' +
+                '            <div class="popup_group_detail">' +
+                '                <div class="group_ul">' +
+                '                </div>' +
+                '            </div>' +
+                '        </div>' +
+                '    </div>'
+
+            var liGroupHtml = '<div class="group_li">' +
+                '                        <a class="group_li_box" href="#">' +
+                '                            <div class="group_li_img"><img src="images/default.png"/></div>' +
+                '                            <font>示例标题</font>' +
+                '                        </a>' +
+                '                    </div>'
+            var liGroups = '';
+            for(i=0;i<20;i++){
+                liGroups += liGroupHtml
+            }
+            if($(".popup_group").length != 1){
+                $("body").append(groupHtml);
+                $(".popup_group").fadeIn();
+                $(".group_ul").append(liGroups);
+                $(".group_li img").height($(".group_li img").width());
+                $(".group_li_img").each(function(index){
+                    $(this).addClass("bgColor"+(index%8+1))
+                })
+            }
+        }
+
+        // 关闭分组详情
+        function close_popup_group(){
+            $(".popup_group").fadeOut(function(){
+                setTimeout(function(){
+                    $(".popup_group").remove();
+                },200)
+            })
+        }
+
+    </script>
+    <!--此处引入文件 End-->
+</head>
+
+
+<body>
+<div class="boxAll">
+    <div class="operate_box">
+        <a href="javascript:" class="bgBlue" onclick="add('新增分组')">添加</a>
+        <a href="javascript:" class="bgOrange" onclick="edit_mode()">编辑</a>
+    </div>
+
+    <ul id="group_list">
+
+        <!--<li>-->
+            <!--<div class="li_box">-->
+                <!--<a class="big">-->
+                    <!--<div class="a_box">-->
+                        <!--<img src="images/default.png"/>-->
+                        <!--<font>示例标题</font>-->
+                    <!--</div>-->
+                <!--</a>-->
+                <!--<a class="big">-->
+                    <!--<div class="a_box">-->
+                        <!--<img src="images/default.png"/>-->
+                        <!--<font>示例标题</font>-->
+                    <!--</div>-->
+                <!--</a>-->
+                <!--<a class="big">-->
+                    <!--<div class="a_box">-->
+                        <!--<img src="images/default.png"/>-->
+                        <!--<font>示例标题</font>-->
+                    <!--</div>-->
+                <!--</a>-->
+                <!--<a class="small" href="javascript:" onclick="open_popup_group(this)">-->
+                    <!--<div class="a_box">-->
+                        <!--<span class="small_span">-->
+                            <!--<img src="images/default.png"/>-->
+                            <!--<font>示例标题</font>-->
+                        <!--</span>-->
+                        <!--<span class="small_span">-->
+                            <!--<img src="images/default.png"/>-->
+                            <!--<font>示例标题</font>-->
+                        <!--</span>-->
+                        <!--<span class="small_span">-->
+                            <!--<img src="images/default.png"/>-->
+                            <!--<font>示例标题</font>-->
+                        <!--</span>-->
+                        <!--<span class="small_span">-->
+                            <!--<img src="images/default.png"/>-->
+                            <!--<font>示例标题</font>-->
+                        <!--</span>-->
+                    <!--</div>-->
+                <!--</a>-->
+                <!--<div class="edit_mode">-->
+                    <!--<span class="edit_mode_main">-->
+                        <!--<a class="icon icon-edit bgBlue" href="javascript:"></a>-->
+                        <!--<a class="icon icon-bin bgRed" href="javascript:"></a>-->
+                    <!--</span>-->
+                <!--</div>-->
+            <!--</div>-->
+            <!--<div class="li_title">示例分组标题</div>-->
+        <!--</li>-->
+
+    </ul>
+</div>
+
+</body>
+</html>

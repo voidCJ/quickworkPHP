@@ -1,0 +1,205 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"><!--解决ie8 不支持 position:fixed 的简单解决办法-->
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" /><!--将浏览器兼容模式默认为最高的ie-->
+    <meta name="renderer" content="webkit"/><!--将浏览器默认为高速模式-->
+    <meta name="description" content=""/><!--描述-->
+    <meta name="keywords" content=""/><!--关键字-->
+    <link rel="icon" href="images/logo.ico" type="image/x-icon"/>
+    <!--#include file="header.html"-->
+    <title>QuickWork</title>
+    <script type="text/javascript" src="js/placeholder.min.js"></script>
+    <script type="text/javascript" src="js/index_UI.js"></script>
+    <script type="text/javascript" src="js/index_function.js"></script>
+    <script type="text/javascript" src="js/scrollUI.js"></script>
+    <link rel="stylesheet" type="text/css" href="css/index.css"/>
+
+    <script>
+        $(function(){
+            ui();
+            $(".userId").text(userId);
+            $(".userNickname").text(userNickname);
+        })
+        //注销登录
+        function logout(){
+            $.ajax({
+                type:"POST",
+                url:"php/login.php?action=logout",
+                success:function(data){
+                    window.location.href="login.html"
+                }
+            })
+        }
+        //切换色值
+        var reg = /^#([0-9a-fA-f]{3}|[0-9a-fA-f]{6})$/;
+        /*RGB颜色转换为16进制*/
+        String.prototype.colorHex = function(){
+            var that = this;
+            if(/^(rgb|RGB)/.test(that)){
+                var aColor = that.replace(/(?:\(|\)|rgb|RGB)*/g,"").split(",");
+                var strHex = "#";
+                for(var i=0; i<aColor.length; i++){
+                    var hex = Number(aColor[i]).toString(16);
+                    if(hex === "0"){
+                        hex += hex;
+                    }
+                    strHex += hex;
+                }
+                if(strHex.length !== 7){
+                    strHex = that;
+                }
+                return strHex;
+            }else if(reg.test(that)){
+                var aNum = that.replace(/#/,"").split("");
+                if(aNum.length === 6){
+                    return that;
+                }else if(aNum.length === 3){
+                    var numHex = "#";
+                    for(var i=0; i<aNum.length; i+=1){
+                        numHex += (aNum[i]+aNum[i]);
+                    }
+                    return numHex;
+                }
+            }else{
+                return that;
+            }
+        };
+        /*16进制颜色转为RGB格式*/
+        String.prototype.colorRgb = function(){
+            var sColor = this.toLowerCase();
+            if(sColor && reg.test(sColor)){
+                if(sColor.length === 4){
+                    var sColorNew = "#";
+                    for(var i=1; i<4; i+=1){
+                        sColorNew += sColor.slice(i,i+1).concat(sColor.slice(i,i+1));
+                    }
+                    sColor = sColorNew;
+                }
+                //处理六位的颜色值
+                var sColorChange = [];
+                for(var i=1; i<7; i+=2){
+                    sColorChange.push(parseInt("0x"+sColor.slice(i,i+2)));
+                }
+                return "rgb(" + sColorChange.join(",") + ")";
+            }else{
+                return sColor;
+            }
+        };
+        //切换色值按钮
+        function switch_color(){
+            var colorVal
+            var inputColorVal = $("#input_color").val();
+            if(inputColorVal.substr(0, 1) == "#"){
+                colorVal = inputColorVal.colorRgb();
+            }else{
+                colorVal = inputColorVal.colorHex()
+            }
+            console.log(colorVal);
+            $("#input_color").val(colorVal);
+        }
+    </script>
+</head>
+
+<body>
+<!-- 头部 -->
+<div class="head">
+    <div class="system">
+        <i class="system_icon"></i>
+        <span class="system_name" onclick="choose_system(this)">
+            <span class="name_text">QuickWork</span>
+            <i class="fa fa-sort-down"></i>
+        </span>
+    </div>
+
+    <div class="user">
+        <!--<li>
+            <a href="" title="通知"><span class="iconRed"></span><i class="icon fa fa-bell-o"></i><span class="text">通知</span></a>
+        </li>-->
+        <li>
+            <a href="javascript:" title="个人信息"><i class="icon icon-user"></i>
+                <span class="text userNickname"></span>
+                <span style="display: none" class="text userId"></span>
+            </a>
+        </li>
+        <li>
+            <a href="javascript:" onclick="logout()"><i class="icon icon-power-off"></i><span class="text">退出</span></a>
+        </li>
+    </div>
+</div>
+
+<!-- 主要部分 -->
+<div class="main">
+
+    <div class="left">
+        <!--<img class="mascot" src="images/08.gif"/>-->
+        <div class="nav_box">
+            <ul>
+                <li>
+                    <div class="li_parent navId" onclick="tabAndIframe(this,'website.html')">
+                        <span class="dot icon-home"></span>
+                        <span>网站资料</span>
+                    </div>
+                </li>
+                <li>
+                    <div class="li_parent navId" onclick="tabAndIframe(this,'daily.html')">
+                        <span class="dot icon-file-text1"></span>
+                        <span>工作日报</span>
+                    </div>
+                </li>
+                <li>
+                    <div class="li_parent navId" onclick="tabAndIframe(this,'quick_code.html')">
+                        <span class="dot icon-code"></span>
+                        <span>快捷代码</span>
+                    </div>
+                </li>
+                <li>
+                    <div class="li_parent navId" onclick="tabAndIframe(this,'webs.html')">
+                        <span class="dot icon-navicon"></span>
+                        <span>网站</span>
+                    </div>
+                </li>
+                <!--含有"getIrame()"方法的元素都要加navId类名-->
+                <li>
+                    <div class="li_parent" onclick="show_hide(this)">
+                        <span class="dot icon-folder"></span>
+                        <i class="icon-chevron-up"></i>
+                        <span>设计专用</span>
+                    </div>
+                    <div class="li_children" style="display:block">
+                        <a class="navId" href="javascript:" onclick="tabAndIframe(this,'TEST1.html')">Psd素材</a>
+                        <a class="navId" href="javascript:" onclick="tabAndIframe(this,'TEST2.html')">AI素材</a>
+                        <a class="navId" href="javascript:" onclick="tabAndIframe(this,'TEST3.html')">图片素材</a>
+                        <a class="navId" href="javascript:" onclick="tabAndIframe(this,'TEST3.html')">视频素材</a>
+                    </div>
+                </li>
+                <li>
+                    <div class="li_parent" onclick="show_hide(this)">
+                        <span class="dot icon-folder"></span>
+                        <i class="icon-chevron-up"></i>
+                        <span>前端专用</span>
+                    </div>
+                    <div class="li_children" style="display:block">
+                        <a class="navId" href="javascript:" onclick="tabAndIframe(this,'TEST1.html')">插件素材</a>
+                        <a class="navId" href="javascript:" onclick="tabAndIframe(this,'TEST2.html')">代码素材</a>
+                    </div>
+                </li>
+            </ul>
+            <div class="tool">
+                <div class="tool_detail">
+                    <input id="input_color" placeholder="输入色值"/>
+                    <a class="icon-exchange" href="javascript:" onclick="switch_color()"></a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="right">
+        <div class="iframe_box">
+            <iframe id="iframe0" src="website.html" scrolling="auto" allowfullscreen="true" allowtransparency="true" frameborder="auto" width="100%" height="100%"></iframe>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

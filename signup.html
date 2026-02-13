@@ -1,0 +1,105 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"><!--解决ie8 不支持 position:fixed 的简单解决办法-->
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" /><!--将浏览器兼容模式默认为最高的ie-->
+    <meta name="renderer" content="webkit"/><!--将浏览器默认为高速模式-->
+    <meta name="description" content=""/><!--描述-->
+    <meta name="keywords" content=""/><!--关键字-->
+    <link rel="icon" href="images/logo.ico" type="image/x-icon"/>
+    <title>QuickWork</title>
+    <link rel="stylesheet" type="text/css" href="css/common.css"/>
+    <link rel="stylesheet" type="text/css" href="css/font-face.css"/>
+    <script type="text/javascript" src="js/jquery.min.js"></script>
+    <script type="text/javascript" src="js/placeholder.min.js"></script>
+    <link rel="stylesheet" type="text/css" href="css/popup.css"/>
+    <script type="text/javascript" src="js/popup.js"></script>
+    <link rel="stylesheet" type="text/css" href="css/signup.css"/>
+</head>
+
+<body>
+<div class="login_bg"></div>
+<div class="login_box">
+    <div class="login_box_main">
+        <div class="login_logo">QuickWork</div>
+        <div class="input_box">
+            <div class="input_img">
+                <img src="images/input_user.png"/>
+            </div>
+            <input type="text" id="text_username" placeholder="用户名" />
+        </div>
+        <div class="input_box">
+            <div class="input_img">
+                <img src="images/input_lock.png"/>
+            </div>
+            <input type="password" id="text_password" placeholder="密码" />
+        </div>
+        <div class="input_box">
+            <div class="input_img">
+                <img src="images/input_lock.png"/>
+            </div>
+            <input type="password" id="text_confirm" placeholder="再次输入密码" />
+        </div>
+        <div class="input_box">
+            <div class="input_img">
+                <img src="images/input_user.png"/>
+            </div>
+            <input type="text" id="text_nickname" placeholder="昵称" />
+        </div>
+        <div class="login_btn">
+            <a href="javascript:" onclick="sumit()">注册</a>
+        </div>
+        <div class="other_message">
+            <label><a href="login.html">登录页面</label>
+        </div>
+    </div>
+</div>
+<div class="foot"> Copyright &copy;<span id="starYear">2018 -</span>
+    <script type="text/javascript">
+        document.write(new Date().getFullYear());
+        if (new Date().getFullYear() + " -" == document.getElementById("starYear").innerHTML) {
+            document.getElementById("starYear").style.display = "none";
+        }
+    </script>
+    WOLCOTT.ALL RIGHTS RESERVED.<br />
+    <a href="#" target="_blank">FREELY USING</a>
+</div>
+</body>
+<script>
+    //提交注册信息
+    function sumit(){
+        var username = $("#text_username").val().trim();
+        var password = $("#text_password").val().trim();
+        var confirm = $("#text_confirm").val().trim();
+        var nickname = $("#text_nickname").val().trim();
+        if(username == "" || password == "" || confirm == "" || nickname == ""){
+            popup("信息","请填入全部信息！");
+        }else{
+            if(password!=confirm){
+                popup("信息","两次密码不一致！");
+            }else{
+                var submitInfo={
+                    userId:username,
+                    userPwd:password,
+                    userNickname:nickname
+                }
+                $.ajax({
+                    type:"POST",
+                    url:"php/signup.php?action=submitUserInfo",
+                    data:{
+                        "data":submitInfo
+                    },
+                    success:function(data){
+                        if(data=='existed'){
+                            popup("信息","用户名已存在，请尝试其他用户名 !");
+                        }else{
+                            popup("信息","注册成功XD!");
+                            setTimeout(function(){window.location.href='login.html'},1000);
+                        }
+                    }
+                })
+            }
+        }
+    }
+</script>
+</html>
